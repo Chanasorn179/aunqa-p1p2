@@ -1,0 +1,3383 @@
+openapi: 3.0.3
+info:
+  title: AUN-QA P1–P2 Management System API
+  version: 1.0.0
+  description: 'สเปก API ฉบับเต็ม สอดคล้องกับ SDD-T01 ฉบับ 1.0 หัวข้อ 6.2 และตารางรหัสข้อผิดพลาด
+
+    ออกแบบตาม SRS ฉบับ 0.1 (25 พ.ย. 2569)
+
+    ทุก endpoint ตอบข้อผิดพลาดด้วย schema Error เดียวกัน
+
+    x-roles คือกลุ่มสิทธิ์ตาม SRS ภาคผนวก ค (admin=ผู้ดูแล recorder=ผู้บันทึก reviewer=ผู้ตรวจ/ผู้อนุมัติ reader=ผู้อ่านรายงาน partner=API Key ของคู่ระบบ)'
+servers:
+- url: https://aunqa.example.ac.th
+  description: เครื่องสาธิต (แทนด้วยโดเมนจริงเมื่อได้ข้อยุติ DEP-04)
+- url: http://localhost:3001
+  description: เครื่องพัฒนา
+tags:
+- name: auth
+- name: admin
+- name: import
+- name: evidence
+- name: curriculum
+- name: mapping
+- name: obe
+- name: sar
+- name: ci
+- name: jobs
+security:
+- cookieAuth: []
+paths:
+  /api/v1/auth/login:
+    post:
+      tags:
+      - auth
+      summary: เข้าสู่ระบบ ออก JWT ใน cookie httpOnly
+      description: 'ความต้องการ: FR-01.01'
+      x-roles:
+      - public
+      operationId: post_auth_login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      security: []
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '401':
+          description: AUTH_INVALID_CREDENTIALS
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/auth/logout:
+    post:
+      tags:
+      - auth
+      summary: ออกจากระบบ ล้าง cookie
+      description: 'ความต้องการ: FR-01.01'
+      x-roles:
+      - any
+      operationId: post_auth_logout
+      responses:
+        '204':
+          description: สำเร็จ
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/auth/me:
+    get:
+      tags:
+      - auth
+      summary: ข้อมูลผู้ใช้ บทบาท และเมนูที่เห็น
+      description: 'ความต้องการ: FR-01.01'
+      x-roles:
+      - any
+      operationId: get_auth_me
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/auth/privacy-ack:
+    post:
+      tags:
+      - auth
+      summary: บันทึกการรับทราบประกาศความเป็นส่วนตัว
+      description: 'ความต้องการ: DR-05'
+      x-roles:
+      - any
+      operationId: post_auth_privacy_ack
+      responses:
+        '204':
+          description: สำเร็จ
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/users:
+    get:
+      tags:
+      - admin
+      summary: รายการบัญชีและบทบาท
+      description: 'ความต้องการ: FR-01.02'
+      x-roles:
+      - admin
+      operationId: get_users
+      parameters:
+      - name: page
+        in: query
+        schema:
+          type: integer
+      - name: q
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserList'
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: FORBIDDEN_ROLE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      tags:
+      - admin
+      summary: สร้างบัญชีพร้อมบทบาทและขอบเขตหลักสูตร
+      description: 'ความต้องการ: FR-01.02, DR-01'
+      x-roles:
+      - admin
+      operationId: post_users
+      parameters:
+      - name: page
+        in: query
+        schema:
+          type: integer
+      - name: q
+        in: query
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserCreate'
+      responses:
+        '201':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: FORBIDDEN_ROLE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: DUPLICATE_CODE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/users/{id}:
+    patch:
+      tags:
+      - admin
+      summary: แก้บทบาท ขอบเขต หรือปิดบัญชี
+      description: 'ความต้องการ: FR-01.02, DR-06'
+      x-roles:
+      - admin
+      operationId: patch_users__id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserUpdate'
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: FORBIDDEN_ROLE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/reference-codes:
+    get:
+      tags:
+      - admin
+      summary: รายการรหัสกลาง MD01 MD06 MD08
+      description: 'ความต้องการ: FR-01.04'
+      x-roles:
+      - admin
+      operationId: get_reference_codes
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReferenceCodeList'
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: FORBIDDEN_ROLE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      tags:
+      - admin
+      summary: เพิ่มรหัสกลางพร้อมเลขรุ่น
+      description: 'ความต้องการ: FR-01.04'
+      x-roles:
+      - admin
+      operationId: post_reference_codes
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReferenceCodeCreate'
+      responses:
+        '201':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReferenceCode'
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: FORBIDDEN_ROLE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: DUPLICATE_CODE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/reference-packs:
+    post:
+      tags:
+      - admin
+      summary: ส่งออก reference pack (IF01) เป็น CSV และ JSON
+      description: 'ความต้องการ: FR-01.05, FR-01.06'
+      x-roles:
+      - admin
+      operationId: post_reference_packs
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReferencePackRequest'
+      responses:
+        '202':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: FORBIDDEN_ROLE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/audit-logs:
+    get:
+      tags:
+      - admin
+      summary: ค้นหา audit log
+      description: 'ความต้องการ: NFR-04'
+      x-roles:
+      - admin
+      operationId: get_audit_logs
+      parameters:
+      - name: page
+        in: query
+        schema:
+          type: integer
+      - name: q
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditLogList'
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: FORBIDDEN_ROLE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/imports:
+    post:
+      tags:
+      - import
+      summary: อัปโหลดแพ็ก ตรวจ และสร้าง preview
+      description: 'ความต้องการ: FR-02.01, FR-02.02, FR-02.04, FR-02.05, FR-04.03–04.05, FR-06.01–06.02'
+      x-roles:
+      - admin
+      - recorder
+      operationId: post_imports
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ImportUpload'
+      responses:
+        '201':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportBatch'
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: FORBIDDEN_ROLE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: FILE_TOO_LARGE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '415':
+          description: FILE_TYPE_NOT_ALLOWED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: INDIVIDUAL_SCORES_REJECTED / VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/imports/{id}:
+    get:
+      tags:
+      - import
+      summary: สรุปรอบนำเข้าและผลต่างหน่วยกิต
+      description: 'ความต้องการ: FR-02.08'
+      x-roles:
+      - admin
+      - recorder
+      operationId: get_imports__id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportBatch'
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/imports/{id}/rows:
+    get:
+      tags:
+      - import
+      summary: แถวในรอบ กรองตามสถานะ
+      description: 'ความต้องการ: FR-02.02, FR-02.03'
+      x-roles:
+      - admin
+      - recorder
+      operationId: get_imports__id__rows
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: status
+        in: query
+        schema:
+          type: string
+          enum:
+          - pass
+          - held
+          - duplicate
+          - conflict
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportRowList'
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/imports/{id}/commit:
+    post:
+      tags:
+      - import
+      summary: ยืนยันบันทึกแถวที่ผ่าน
+      description: 'ความต้องการ: FR-02.03, BRL-08'
+      x-roles:
+      - admin
+      - recorder
+      operationId: post_imports__id__commit
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportBatch'
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: FORBIDDEN_ROLE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: IMPORT_HAS_HELD_ROWS / IMPORT_ALREADY_COMMITTED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/imports/{id}/cancel:
+    post:
+      tags:
+      - import
+      summary: ยกเลิกรอบนำเข้า
+      description: 'ความต้องการ: FR-02.08'
+      x-roles:
+      - admin
+      - recorder
+      operationId: post_imports__id__cancel
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportBatch'
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: IMPORT_ALREADY_COMMITTED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /partner/v1/packs:
+    post:
+      tags:
+      - import
+      summary: คู่ระบบส่งแพ็กเข้าตัวตรวจเดียวกัน
+      description: 'ความต้องการ: FR-02.06, FR-02.07, NFR-11'
+      x-roles:
+      - partner
+      operationId: post_partner_v__packs
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PartnerPack'
+      security:
+      - apiKey: []
+      responses:
+        '201':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportBatch'
+        '401':
+          description: API_KEY_INVALID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: API_KEY_OUT_OF_SCOPE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/evidences:
+    get:
+      tags:
+      - evidence
+      summary: รายการหลักฐาน ค้นหาและกรองสถานะ
+      description: 'ความต้องการ: FR-03.01'
+      x-roles:
+      - recorder
+      - reviewer
+      - admin
+      operationId: get_evidences
+      parameters:
+      - name: page
+        in: query
+        schema:
+          type: integer
+      - name: q
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvidenceList'
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      tags:
+      - evidence
+      summary: ลงทะเบียนหลักฐาน (สถานะร่าง)
+      description: 'ความต้องการ: FR-03.01'
+      x-roles:
+      - recorder
+      operationId: post_evidences
+      parameters:
+      - name: page
+        in: query
+        schema:
+          type: integer
+      - name: q
+        in: query
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EvidenceCreate'
+      responses:
+        '201':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Evidence'
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: FORBIDDEN_ROLE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/evidences/{id}:
+    get:
+      tags:
+      - evidence
+      summary: รายละเอียด รุ่น ผลตรวจ และข้อกำหนดที่เชื่อม
+      description: 'ความต้องการ: FR-03.03, FR-03.04'
+      x-roles:
+      - recorder
+      - reviewer
+      - admin
+      operationId: get_evidences__id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Evidence'
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/evidences/{id}/versions:
+    post:
+      tags:
+      - evidence
+      summary: แนบไฟล์ใหม่ สร้างรุ่นพร้อม SHA-256
+      description: 'ความต้องการ: FR-03.02, FR-03.03'
+      x-roles:
+      - recorder
+      operationId: post_evidences__id__versions
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/FileUpload'
+      responses:
+        '201':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvidenceVersion'
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: FORBIDDEN_ROLE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: FILE_TOO_LARGE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '415':
+          description: FILE_TYPE_NOT_ALLOWED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/evidences/{id}/versions/{v}/file:
+    get:
+      tags:
+      - evidence
+      summary: ดาวน์โหลดไฟล์ผ่านการตรวจสิทธิ์
+      description: 'ความต้องการ: FR-03.08'
+      x-roles:
+      - any
+      operationId: get_evidences__id__versions__v__file
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: v
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ไฟล์
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: FORBIDDEN_ROLE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/evidences/{id}/submit:
+    post:
+      tags:
+      - evidence
+      summary: ส่งตรวจ (ร่าง/ขอแก้ → ส่งตรวจ)
+      description: 'ความต้องการ: FR-03.06'
+      x-roles:
+      - recorder
+      operationId: post_evidences__id__submit
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Evidence'
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: INVALID_STATE_TRANSITION
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/evidences/{id}/review:
+    post:
+      tags:
+      - evidence
+      summary: รับรองหรือส่งแก้พร้อมเหตุผล
+      description: 'ความต้องการ: FR-03.06, FR-03.07'
+      x-roles:
+      - reviewer
+      operationId: post_evidences__id__review
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewDecision'
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Evidence'
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: SELF_APPROVAL_FORBIDDEN / FORBIDDEN_ROLE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: INVALID_STATE_TRANSITION
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/evidences/{id}/links:
+    post:
+      tags:
+      - evidence
+      summary: เชื่อมข้อกำหนดพร้อมหน้าที่อ้าง
+      description: 'ความต้องการ: FR-03.04, FR-03.05'
+      x-roles:
+      - recorder
+      - reviewer
+      operationId: post_evidences__id__links
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EvidenceLink'
+      responses:
+        '201':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvidenceLink'
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/curriculum-versions:
+    get:
+      tags:
+      - curriculum
+      summary: รายการรุ่นหลักสูตร
+      description: 'ความต้องการ: FR-04.01'
+      x-roles:
+      - any
+      operationId: get_curriculum_versions
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CurriculumVersionList'
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      tags:
+      - curriculum
+      summary: สร้างรุ่นหลักสูตร (ร่าง)
+      description: 'ความต้องการ: FR-04.01'
+      x-roles:
+      - recorder
+      operationId: post_curriculum_versions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CurriculumVersionCreate'
+      responses:
+        '201':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CurriculumVersion'
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: FORBIDDEN_ROLE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/curriculum-versions/{id}:
+    get:
+      tags:
+      - curriculum
+      summary: รายละเอียด PLO/Sub-PLO รายวิชา ผลตรวจหน่วยกิต และคำเตือนโดเมน
+      description: 'ความต้องการ: FR-04.05–04.09'
+      x-roles:
+      - any
+      operationId: get_curriculum_versions__id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CurriculumVersion'
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/curriculum-versions/{id}/approve:
+    post:
+      tags:
+      - curriculum
+      summary: อนุมัติและล็อกรุ่น
+      description: 'ความต้องการ: FR-04.02, BRL-01, BRL-06'
+      x-roles:
+      - reviewer
+      operationId: post_curriculum_versions__id__approve
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CurriculumVersion'
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: SELF_APPROVAL_FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: INVALID_STATE_TRANSITION
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/curriculum-versions/{id}/revisions:
+    post:
+      tags:
+      - curriculum
+      summary: สร้างรุ่นใหม่จากรุ่นที่อนุมัติแล้ว
+      description: 'ความต้องการ: FR-04.02'
+      x-roles:
+      - recorder
+      operationId: post_curriculum_versions__id__revisions
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '201':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CurriculumVersion'
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: INVALID_STATE_TRANSITION
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/curriculum-versions/{id}/outcomes:
+    post:
+      tags:
+      - curriculum
+      summary: เพิ่ม PLO หรือ Sub-PLO
+      description: 'ความต้องการ: FR-04.06–04.08'
+      x-roles:
+      - recorder
+      operationId: post_curriculum_versions__id__outcomes
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OutcomeCreate'
+      responses:
+        '201':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Outcome'
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: VERSION_LOCKED / DUPLICATE_CODE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/course-versions/{id}/clos:
+    post:
+      tags:
+      - curriculum
+      summary: เพิ่ม CLO ของรายวิชา
+      description: 'ความต้องการ: FR-04.10'
+      x-roles:
+      - recorder
+      operationId: post_course_versions__id__clos
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OutcomeCreate'
+      responses:
+        '201':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Outcome'
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: VERSION_LOCKED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/course-versions/{id}/prerequisites:
+    post:
+      tags:
+      - curriculum
+      summary: เพิ่มวิชาบังคับก่อน
+      description: 'ความต้องการ: FR-04.12'
+      x-roles:
+      - recorder
+      operationId: post_course_versions__id__prerequisites
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PrerequisiteCreate'
+      responses:
+        '201':
+          description: สำเร็จ
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: VERSION_LOCKED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: PREREQUISITE_CYCLE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/curriculum-versions/{id}/stakeholder-needs:
+    post:
+      tags:
+      - curriculum
+      summary: บันทึกความต้องการ stakeholder และ PLO ที่ตอบสนอง
+      description: 'ความต้องการ: FR-04.11'
+      x-roles:
+      - recorder
+      operationId: post_curriculum_versions__id__stakeholder_needs
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StakeholderNeed'
+      responses:
+        '201':
+          description: สำเร็จ
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: VERSION_LOCKED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/mapping-sets:
+    post:
+      tags:
+      - mapping
+      summary: สร้างผัง mapping รุ่นใหม่ของรุ่นหลักสูตร
+      description: 'ความต้องการ: FR-05.01'
+      x-roles:
+      - recorder
+      operationId: post_mapping_sets
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MappingSetCreate'
+      responses:
+        '201':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MappingSet'
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: FORBIDDEN_ROLE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/mapping-sets/{id}/mappings:
+    post:
+      tags:
+      - mapping
+      summary: เพิ่มหรือแก้คู่ mapping พร้อม rationale
+      description: 'ความต้องการ: FR-05.01, FR-05.04'
+      x-roles:
+      - recorder
+      operationId: post_mapping_sets__id__mappings
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MappingUpsert'
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Mapping'
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: VERSION_LOCKED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: CONTRIBUTION_LEVEL_NOT_ENABLED / VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/mapping-sets/{id}/submit:
+    post:
+      tags:
+      - mapping
+      summary: ส่งอนุมัติ ตรวจ rationale ครบทุกคู่
+      description: 'ความต้องการ: FR-05.02'
+      x-roles:
+      - recorder
+      operationId: post_mapping_sets__id__submit
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MappingSet'
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: INVALID_STATE_TRANSITION
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: RATIONALE_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/mapping-sets/{id}/approve:
+    post:
+      tags:
+      - mapping
+      summary: อนุมัติและล็อกผัง
+      description: 'ความต้องการ: BRL-01, BRL-06'
+      x-roles:
+      - reviewer
+      operationId: post_mapping_sets__id__approve
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MappingSet'
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: SELF_APPROVAL_FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: INVALID_STATE_TRANSITION
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/mapping-sets/{id}/matrix:
+    get:
+      tags:
+      - mapping
+      summary: เมทริกซ์รายวิชา × Sub-PLO แบบกะทัดรัด
+      description: 'ความต้องการ: FR-05.05, NFR-06'
+      x-roles:
+      - any
+      operationId: get_mapping_sets__id__matrix
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Matrix'
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/mapping-sets/{id}/coverage:
+    get:
+      tags:
+      - mapping
+      summary: ความครอบคลุมของการเชื่อมโยงและ Gap (view=all|required)
+      description: 'ความต้องการ: FR-05.06–05.09'
+      x-roles:
+      - any
+      operationId: get_mapping_sets__id__coverage
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: view
+        in: query
+        schema:
+          type: string
+          enum:
+          - all
+          - required
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Coverage'
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/mapping-sets/{id}/exports:
+    post:
+      tags:
+      - mapping
+      summary: ส่งออกเมทริกซ์และรายงานเป็น XLSX
+      description: 'ความต้องการ: FR-05.11'
+      x-roles:
+      - any
+      operationId: post_mapping_sets__id__exports
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '202':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/obe-results:
+    get:
+      tags:
+      - obe
+      summary: ผลสรุป OBE แยกประชากร พร้อมตัวตั้ง ตัวหาร missing
+      description: 'ความต้องการ: FR-06.03–06.06'
+      x-roles:
+      - any
+      operationId: get_obe_results
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObeResultList'
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: MIXED_POPULATION
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/obe-results/{id}/certify:
+    post:
+      tags:
+      - obe
+      summary: รับรองผลสรุปและสร้าง observation ให้ P1
+      description: 'ความต้องการ: FR-06.07'
+      x-roles:
+      - reviewer
+      operationId: post_obe_results__id__certify
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObeResult'
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: SELF_APPROVAL_FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: INVALID_STATE_TRANSITION
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/aunqa-requirements:
+    get:
+      tags:
+      - sar
+      summary: ทะเบียนข้อกำหนด 53 ข้อ
+      description: 'ความต้องการ: FR-07.01'
+      x-roles:
+      - any
+      operationId: get_aunqa_requirements
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RequirementList'
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/sar-cycles:
+    post:
+      tags:
+      - sar
+      summary: เปิดรอบ SAR
+      description: 'ความต้องการ: FR-07.01'
+      x-roles:
+      - reviewer
+      operationId: post_sar_cycles
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarCycleCreate'
+      responses:
+        '201':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SarCycle'
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: FORBIDDEN_ROLE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/sar-cycles/{id}:
+    get:
+      tags:
+      - sar
+      summary: รอบ SAR 53 ข้อพร้อมธง Gap และหลักฐานแนะนำ
+      description: 'ความต้องการ: FR-07.03, FR-07.07'
+      x-roles:
+      - recorder
+      - reviewer
+      - admin
+      operationId: get_sar_cycles__id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SarCycle'
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/sar-cycles/{id}/entries/{requirementId}:
+    put:
+      tags:
+      - sar
+      summary: เขียนคำอธิบายรายข้อและอ้างหลักฐานแบบระบุรุ่น
+      description: 'ความต้องการ: FR-07.02'
+      x-roles:
+      - recorder
+      operationId: put_sar_cycles__id__entries__requirementId
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: requirementId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarEntry'
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SarEntry'
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: SNAPSHOT_IMMUTABLE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/sar-cycles/{id}/snapshots:
+    post:
+      tags:
+      - sar
+      summary: ตรึง SAR สร้าง snapshot และส่งงาน PDF
+      description: 'ความต้องการ: FR-07.04'
+      x-roles:
+      - reviewer
+      operationId: post_sar_cycles__id__snapshots
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '201':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SarSnapshot'
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: FORBIDDEN_ROLE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: INVALID_STATE_TRANSITION
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/sar-snapshots/{id}:
+    get:
+      tags:
+      - sar
+      summary: อ่าน SAR ฉบับตรึงด้วยรุ่นเดิม
+      description: 'ความต้องการ: FR-07.05'
+      x-roles:
+      - any
+      operationId: get_sar_snapshots__id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SarSnapshot'
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/sar-snapshots/{id}/exports:
+    post:
+      tags:
+      - sar
+      summary: ส่งออก PDF หรือดัชนีหลักฐาน XLSX
+      description: 'ความต้องการ: FR-07.06'
+      x-roles:
+      - any
+      operationId: post_sar_snapshots__id__exports
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExportRequest'
+      responses:
+        '202':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/ci-items:
+    get:
+      tags:
+      - ci
+      summary: รายการ CI กรองสถานะ เจ้าของ วันติดตาม
+      description: 'ความต้องการ: FR-08.01'
+      x-roles:
+      - any
+      operationId: get_ci_items
+      parameters:
+      - name: page
+        in: query
+        schema:
+          type: integer
+      - name: q
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CiList'
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      tags:
+      - ci
+      summary: เปิด CI จาก Gap หรือ issue
+      description: 'ความต้องการ: FR-05.10, FR-08.01, FR-08.02'
+      x-roles:
+      - recorder
+      - reviewer
+      operationId: post_ci_items
+      parameters:
+      - name: page
+        in: query
+        schema:
+          type: integer
+      - name: q
+        in: query
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CiCreate'
+      responses:
+        '201':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CiItem'
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/ci-items/{id}/transitions:
+    post:
+      tags:
+      - ci
+      summary: เปลี่ยนสถานะตามลำดับ
+      description: 'ความต้องการ: FR-08.03, FR-08.04'
+      x-roles:
+      - recorder
+      - reviewer
+      operationId: post_ci_items__id__transitions
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CiTransition'
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CiItem'
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: FORBIDDEN_ROLE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: INVALID_STATE_TRANSITION
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/ci-items/{id}/tasks:
+    post:
+      tags:
+      - ci
+      summary: เพิ่มงานย่อยและเจ้าของ
+      description: 'ความต้องการ: FR-08.01'
+      x-roles:
+      - recorder
+      - reviewer
+      operationId: post_ci_items__id__tasks
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CiTask'
+      responses:
+        '201':
+          description: สำเร็จ
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: FORBIDDEN_ROLE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/ci-items/{id}/reviews:
+    post:
+      tags:
+      - ci
+      summary: บันทึกผลติดตาม คำตัดสิน และวันนัดถัดไป
+      description: 'ความต้องการ: FR-08.05, FR-08.06, BRL-13'
+      x-roles:
+      - reviewer
+      operationId: post_ci_items__id__reviews
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CiReview'
+      responses:
+        '201':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CiItem'
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: CI_RESULT_REQUIRED / INVALID_STATE_TRANSITION
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/ci-items/exports:
+    post:
+      tags:
+      - ci
+      summary: ส่งออกสถานะ Gap และ CI เป็น XLSX
+      description: 'ความต้องการ: FR-08.07'
+      x-roles:
+      - any
+      operationId: post_ci_items_exports
+      responses:
+        '202':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/jobs/{id}:
+    get:
+      tags:
+      - jobs
+      summary: สถานะงานเบื้องหลังและลิงก์ไฟล์
+      description: 'ความต้องการ: FR-05.11, FR-07.06, FR-08.07'
+      x-roles:
+      - any
+      operationId: get_jobs__id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/jobs/{id}/file:
+    get:
+      tags:
+      - jobs
+      summary: ดาวน์โหลดไฟล์ที่ส่งออก (ตัดข้อมูลเกินสิทธิ์แล้ว)
+      description: 'ความต้องการ: NFR-02'
+      x-roles:
+      - any
+      operationId: get_jobs__id__file
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: ไฟล์
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: FORBIDDEN_ROLE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: aunqa_session
+      description: JWT ใน cookie httpOnly · Secure · SameSite=Lax (FR-01.01, CON-06)
+    apiKey:
+      type: apiKey
+      in: header
+      name: X-API-Key
+      description: กุญแจของคู่ระบบ P3.1–P6 (FR-02.06)
+  schemas:
+    Error:
+      type: object
+      required:
+      - error
+      properties:
+        error:
+          type: object
+          required:
+          - code
+          - message
+          properties:
+            code:
+              type: string
+              enum:
+              - AUTH_REQUIRED
+              - AUTH_INVALID_CREDENTIALS
+              - FORBIDDEN_ROLE
+              - SELF_APPROVAL_FORBIDDEN
+              - API_KEY_INVALID
+              - API_KEY_OUT_OF_SCOPE
+              - NOT_FOUND
+              - DUPLICATE_CODE
+              - IMPORT_HAS_HELD_ROWS
+              - IMPORT_ALREADY_COMMITTED
+              - VERSION_LOCKED
+              - INVALID_STATE_TRANSITION
+              - CI_RESULT_REQUIRED
+              - SNAPSHOT_IMMUTABLE
+              - FILE_TOO_LARGE
+              - FILE_TYPE_NOT_ALLOWED
+              - VALIDATION_FAILED
+              - RATIONALE_REQUIRED
+              - CONTRIBUTION_LEVEL_NOT_ENABLED
+              - PREREQUISITE_CYCLE
+              - MIXED_POPULATION
+              - INDIVIDUAL_SCORES_REJECTED
+            message:
+              type: string
+              description: ข้อความภาษาไทยสำหรับแสดงผู้ใช้
+            details:
+              type: object
+              additionalProperties: true
+            request_id:
+              type: string
+    LoginRequest:
+      type: object
+      required:
+      - email
+      - password
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+          minLength: 8
+    Me:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        display_name:
+          type: string
+        email:
+          type: string
+        roles:
+          type: array
+          items:
+            type: object
+            properties:
+              role:
+                type: string
+                enum:
+                - admin
+                - recorder
+                - reviewer
+                - reader
+              programme_id:
+                type: string
+                format: uuid
+        privacy_ack_required:
+          type: boolean
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        display_name:
+          type: string
+        status:
+          type: string
+          enum:
+          - active
+          - closed
+        roles:
+          type: array
+          items:
+            type: object
+            properties:
+              role:
+                type: string
+                enum:
+                - admin
+                - recorder
+                - reviewer
+                - reader
+              programme_id:
+                type: string
+                format: uuid
+    UserList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/User'
+        total:
+          type: integer
+        page:
+          type: integer
+    UserCreate:
+      type: object
+      required:
+      - email
+      - display_name
+      - roles
+      properties:
+        email:
+          type: string
+          format: email
+        display_name:
+          type: string
+        roles:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            properties:
+              role:
+                type: string
+                enum:
+                - admin
+                - recorder
+                - reviewer
+                - reader
+              programme_id:
+                type: string
+                format: uuid
+    UserUpdate:
+      type: object
+      properties:
+        display_name:
+          type: string
+        roles:
+          type: array
+          items:
+            type: object
+            properties:
+              role:
+                type: string
+                enum:
+                - admin
+                - recorder
+                - reviewer
+                - reader
+              programme_id:
+                type: string
+                format: uuid
+        status:
+          type: string
+          enum:
+          - active
+          - closed
+    ReferenceCode:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code_type:
+          type: string
+          enum:
+          - MD01
+          - MD06
+          - MD08
+        code:
+          type: string
+        label:
+          type: string
+        reference_version:
+          type: integer
+    ReferenceCodeList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReferenceCode'
+        total:
+          type: integer
+        page:
+          type: integer
+    ReferenceCodeCreate:
+      type: object
+      required:
+      - code_type
+      - code
+      - label
+      properties:
+        code_type:
+          type: string
+          enum:
+          - MD01
+          - MD06
+          - MD08
+        code:
+          type: string
+        label:
+          type: string
+    ReferencePackRequest:
+      type: object
+      required:
+      - recipient_system
+      properties:
+        recipient_system:
+          type: string
+        formats:
+          type: array
+          items:
+            type: string
+            enum:
+            - csv
+            - json
+    AuditLog:
+      type: object
+      properties:
+        id:
+          type: integer
+        at:
+          type: string
+          format: date-time
+        actor_id:
+          type: string
+          format: uuid
+        api_key_id:
+          type: string
+          format: uuid
+        action:
+          type: string
+        entity:
+          type: string
+        entity_id:
+          type: string
+        result:
+          type: string
+          enum:
+          - allowed
+          - denied
+        before:
+          type: object
+        after:
+          type: object
+    AuditLogList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditLog'
+        total:
+          type: integer
+        page:
+          type: integer
+    ImportUpload:
+      type: object
+      required:
+      - pack_type
+      - file
+      properties:
+        pack_type:
+          type: string
+          enum:
+          - curriculum
+          - IF03
+          - IF04
+          - IF05
+          - IF06
+          - IF07
+          - IF08
+        curriculum_version_id:
+          type: string
+          format: uuid
+        file:
+          type: string
+          format: binary
+    PartnerPack:
+      type: object
+      required:
+      - pack_type
+      - schema_version
+      - source_system
+      - rows
+      properties:
+        pack_type:
+          type: string
+          enum:
+          - IF03
+          - IF04
+          - IF05
+          - IF06
+          - IF08
+        schema_version:
+          type: string
+        source_system:
+          type: string
+        reference_version:
+          type: integer
+        rows:
+          type: array
+          items:
+            type: object
+            required:
+            - source_record_id
+            - source_record_version
+            properties:
+              source_record_id:
+                type: string
+              source_record_version:
+                type: string
+            additionalProperties: true
+    ImportBatch:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        pack_type:
+          type: string
+        channel:
+          type: string
+          enum:
+          - file
+          - api
+        source_system:
+          type: string
+        schema_version:
+          type: string
+        file_sha256:
+          type: string
+        status:
+          type: string
+          enum:
+          - preview
+          - committed
+          - cancelled
+        counts:
+          type: object
+          properties:
+            passed:
+              type: integer
+            held:
+              type: integer
+            duplicate:
+              type: integer
+            conflict:
+              type: integer
+        credit_check:
+          type: array
+          items:
+            type: object
+            properties:
+              group:
+                type: string
+              expected:
+                type: integer
+              actual:
+                type: integer
+              diff:
+                type: integer
+        created_at:
+          type: string
+          format: date-time
+    ImportRow:
+      type: object
+      properties:
+        row_no:
+          type: integer
+        source_record_id:
+          type: string
+        status:
+          type: string
+          enum:
+          - pass
+          - held
+          - duplicate
+          - conflict
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              column:
+                type: string
+              value:
+                type: string
+              code:
+                type: string
+                enum:
+                - UNKNOWN_CODE
+                - VERSION_MISMATCH
+                - FORMAT_INVALID
+                - COURSE_CODE_FORMAT
+                - CREDIT_FORMAT
+                - OBE_COUNT_INVALID
+                - CONFLICT_CHECKSUM
+              hint:
+                type: string
+    ImportRowList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ImportRow'
+        total:
+          type: integer
+        page:
+          type: integer
+    Evidence:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        source:
+          type: string
+        period_start:
+          type: string
+          format: date
+        period_end:
+          type: string
+          format: date
+        owner_ref:
+          type: string
+        status:
+          type: string
+          enum:
+          - draft
+          - submitted
+          - certified
+          - revision
+        url:
+          type: string
+        submitted_by:
+          type: string
+          format: uuid
+        versions:
+          type: array
+          items:
+            $ref: '#/components/schemas/EvidenceVersion'
+        links:
+          type: array
+          items:
+            $ref: '#/components/schemas/EvidenceLink'
+    EvidenceList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Evidence'
+        total:
+          type: integer
+        page:
+          type: integer
+    EvidenceCreate:
+      type: object
+      required:
+      - title
+      - source
+      - period_start
+      - period_end
+      - owner_ref
+      properties:
+        title:
+          type: string
+        source:
+          type: string
+        period_start:
+          type: string
+          format: date
+        period_end:
+          type: string
+          format: date
+        owner_ref:
+          type: string
+        url:
+          type: string
+    EvidenceVersion:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        version_no:
+          type: integer
+        file_sha256:
+          type: string
+        size_bytes:
+          type: integer
+        mime_type:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+    FileUpload:
+      type: object
+      required:
+      - file
+      properties:
+        file:
+          type: string
+          format: binary
+          description: ไม่เกิน 20 MB ชนิดตาม BRL-07
+    ReviewDecision:
+      type: object
+      required:
+      - decision
+      - reason
+      properties:
+        decision:
+          type: string
+          enum:
+          - certified
+          - revision
+        reason:
+          type: string
+          minLength: 1
+    EvidenceLink:
+      type: object
+      required:
+      - requirement_id
+      properties:
+        requirement_id:
+          type: string
+          pattern: ^[1-8]\.[1-9]$
+        page_ref:
+          type: string
+    CurriculumVersion:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        version_no:
+          type: integer
+        start_year:
+          type: integer
+        effective_date:
+          type: string
+          format: date
+        total_credits:
+          type: integer
+        credit_structure:
+          type: object
+          additionalProperties:
+            type: integer
+        approval_ref:
+          type: string
+        status:
+          type: string
+          enum:
+          - draft
+          - approved
+        warnings:
+          type: array
+          items:
+            type: string
+    CurriculumVersionList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CurriculumVersion'
+        total:
+          type: integer
+        page:
+          type: integer
+    CurriculumVersionCreate:
+      type: object
+      required:
+      - programme_id
+      - code
+      - start_year
+      - effective_date
+      - total_credits
+      - credit_structure
+      properties:
+        programme_id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        start_year:
+          type: integer
+        effective_date:
+          type: string
+          format: date
+        total_credits:
+          type: integer
+        credit_structure:
+          type: object
+          additionalProperties:
+            type: integer
+        approval_ref:
+          type: string
+    Outcome:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        namespace:
+          type: string
+          enum:
+          - SE-PLO
+          - GE-PLO
+        level:
+          type: string
+          enum:
+          - PLO
+          - SUBPLO
+          - CLO
+        code:
+          type: string
+        parent_id:
+          type: string
+          format: uuid
+        course_version_id:
+          type: string
+          format: uuid
+        text_th:
+          type: string
+        bloom_level:
+          type: string
+        domain:
+          type: string
+        se2014_ka:
+          type: string
+    OutcomeCreate:
+      type: object
+      required:
+      - namespace
+      - level
+      - code
+      - text_th
+      properties:
+        namespace:
+          type: string
+          enum:
+          - SE-PLO
+          - GE-PLO
+        level:
+          type: string
+          enum:
+          - PLO
+          - SUBPLO
+          - CLO
+        code:
+          type: string
+        parent_id:
+          type: string
+          format: uuid
+        text_th:
+          type: string
+        bloom_level:
+          type: string
+        domain:
+          type: string
+        se2014_ka:
+          type: string
+    PrerequisiteCreate:
+      type: object
+      required:
+      - prereq_course_version_id
+      properties:
+        prereq_course_version_id:
+          type: string
+          format: uuid
+    StakeholderNeed:
+      type: object
+      required:
+      - group_name
+      - method
+      - summary
+      properties:
+        group_name:
+          type: string
+        method:
+          type: string
+        summary:
+          type: string
+        outcome_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+    MappingSet:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        curriculum_version_id:
+          type: string
+          format: uuid
+        version_no:
+          type: integer
+        label:
+          type: string
+          example: SE-2566/1
+        status:
+          type: string
+          enum:
+          - draft
+          - submitted
+          - approved
+        n_mappings:
+          type: integer
+    MappingSetCreate:
+      type: object
+      required:
+      - curriculum_version_id
+      properties:
+        curriculum_version_id:
+          type: string
+          format: uuid
+        copy_from_id:
+          type: string
+          format: uuid
+    Mapping:
+      type: object
+      required:
+      - source_type
+      - source_id
+      - target_outcome_id
+      - rationale
+      properties:
+        id:
+          type: string
+          format: uuid
+        source_type:
+          type: string
+          enum:
+          - course_version
+          - clo
+        source_id:
+          type: string
+          format: uuid
+        target_outcome_id:
+          type: string
+          format: uuid
+        relation_type:
+          type: string
+        contribution_level:
+          type: string
+          nullable: true
+        rationale:
+          type: string
+    MappingUpsert:
+      $ref: '#/components/schemas/Mapping'
+    Matrix:
+      type: object
+      properties:
+        rows:
+          type: array
+          items:
+            type: object
+            properties:
+              course_version_id:
+                type: string
+                format: uuid
+              code:
+                type: string
+              group:
+                type: string
+              is_required:
+                type: boolean
+        columns:
+          type: array
+          items:
+            type: object
+            properties:
+              outcome_id:
+                type: string
+                format: uuid
+              code:
+                type: string
+              plo:
+                type: string
+        cells:
+          type: array
+          description: คู่ [rowIndex, colIndex] ที่มี mapping
+          items:
+            type: array
+            items:
+              type: integer
+            minItems: 2
+            maxItems: 2
+    Coverage:
+      type: object
+      properties:
+        view:
+          type: string
+          enum:
+          - all
+          - required
+        threshold_n:
+          type: integer
+        note:
+          type: string
+          example: ตัวเลขนี้ไม่ใช่ผลสัมฤทธิ์ของผู้เรียน
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              outcome_code:
+                type: string
+              course_count:
+                type: integer
+              gap:
+                type: string
+                enum:
+                - none
+                - below_threshold
+                - not_in_map
+    ObeResult:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        offering_id:
+          type: string
+          format: uuid
+        outcome_id:
+          type: string
+          format: uuid
+        assessment_version:
+          type: string
+        population_key:
+          type: string
+        n_total:
+          type: integer
+          nullable: true
+        n_assessed:
+          type: integer
+          nullable: true
+        n_met:
+          type: integer
+          nullable: true
+        is_missing:
+          type: boolean
+        pass_rate:
+          type: number
+          nullable: true
+        numerator:
+          type: integer
+        denominator:
+          type: integer
+        measure_definition:
+          type: string
+        status:
+          type: string
+          enum:
+          - imported
+          - certified
+    ObeResultList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ObeResult'
+        total:
+          type: integer
+        page:
+          type: integer
+    Requirement:
+      type: object
+      properties:
+        id:
+          type: string
+        criterion:
+          type: integer
+        title_th:
+          type: string
+        title_en:
+          type: string
+    RequirementList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Requirement'
+        total:
+          type: integer
+        page:
+          type: integer
+    SarCycleCreate:
+      type: object
+      required:
+      - programme_id
+      - name
+      properties:
+        programme_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    SarCycle:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        status:
+          type: string
+          enum:
+          - open
+          - frozen
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/SarEntry'
+    SarEntry:
+      type: object
+      properties:
+        requirement_id:
+          type: string
+        narrative:
+          type: string
+        evidence_version_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        is_gap:
+          type: boolean
+        suggestions:
+          type: array
+          items:
+            type: string
+    SarSnapshot:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        sar_cycle_id:
+          type: string
+          format: uuid
+        snapshot_no:
+          type: integer
+        frozen_at:
+          type: string
+          format: date-time
+        frozen_by:
+          type: string
+          format: uuid
+        curriculum_version_id:
+          type: string
+          format: uuid
+        mapping_set_id:
+          type: string
+          format: uuid
+        content:
+          type: object
+        pdf_job_id:
+          type: string
+          format: uuid
+    ExportRequest:
+      type: object
+      required:
+      - format
+      properties:
+        format:
+          type: string
+          enum:
+          - pdf
+          - xlsx
+    CiItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        origin_type:
+          type: string
+          enum:
+          - gap_p1
+          - gap_p2
+          - issue
+        origin_ref:
+          type: object
+        issue_id:
+          type: string
+        cause:
+          type: string
+        baseline:
+          type: string
+        target:
+          type: string
+        owner_id:
+          type: string
+          format: uuid
+        follow_up_date:
+          type: string
+          format: date
+        status:
+          type: string
+          enum:
+          - proposed
+          - planned
+          - in_progress
+          - awaiting_measure
+          - in_review
+          - closed
+          - continued
+    CiList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CiItem'
+        total:
+          type: integer
+        page:
+          type: integer
+    CiCreate:
+      type: object
+      required:
+      - origin_type
+      - origin_ref
+      - cause
+      - baseline
+      - target
+      - owner_id
+      - follow_up_date
+      properties:
+        origin_type:
+          type: string
+          enum:
+          - gap_p1
+          - gap_p2
+          - issue
+        origin_ref:
+          type: object
+        issue_id:
+          type: string
+        cause:
+          type: string
+        baseline:
+          type: string
+        target:
+          type: string
+        owner_id:
+          type: string
+          format: uuid
+        follow_up_date:
+          type: string
+          format: date
+    CiTransition:
+      type: object
+      required:
+      - to
+      properties:
+        to:
+          type: string
+          enum:
+          - planned
+          - in_progress
+          - awaiting_measure
+          - in_review
+    CiTask:
+      type: object
+      required:
+      - description
+      - owner_id
+      properties:
+        description:
+          type: string
+        owner_id:
+          type: string
+          format: uuid
+    CiReview:
+      type: object
+      required:
+      - result_vs_target
+      - decision
+      properties:
+        result_vs_target:
+          type: string
+          minLength: 1
+        evidence_id:
+          type: string
+          format: uuid
+        decision:
+          type: string
+          enum:
+          - close
+          - continue
+        next_follow_up:
+          type: string
+          format: date
+    Job:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+        status:
+          type: string
+          enum:
+          - queued
+          - running
+          - completed
+          - failed
+        file_url:
+          type: string
