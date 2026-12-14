@@ -8,8 +8,8 @@
 | [review-received.md](review-received.md) | ข้อบกพร่อง 14 ข้อที่ทีม T19 พบใน SRS ของทีมเรา การแก้ทีละข้อ และผลรอบ AI (หัวข้อ 4) |
 | SRS ฉบับแก้ | `docs/srs/SRS-T01_1.1.docx` และ `.pdf` ฉบับ 1.2 · tag `srs-v1.1` |
 
-- issue ที่ทีมผู้ตรวจเปิดให้: #3 ใน repo ของเรา
-- issue ที่ทีมเราเปิดให้ทีมที่เราตรวจ: T02 issue #__
+- issue ที่ทีมผู้ตรวจเปิดให้: #3 ใน repo ของเรา : https://github.com/Chanasorn179/aunqa-p1p2/issues/3
+- issue ที่ทีมเราเปิดให้ทีมที่เราตรวจ: T02 issue : (https://github.com/pakinkantawong/ft-phatthana-rms/issues/4)
 
 ## 2. ผู้รับผิดชอบรายส่วน
 
